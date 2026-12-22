@@ -118,7 +118,7 @@ footer{margin-top:50px;padding:30px 0 40px;border-top:1px solid var(--line);font
     <div class="card"><h4>Pixel reconstruction</h4><p>MAE predicts masked pixels and spends capacity on low-level detail. In our runs, simple colour statistics explain 73% of MAE's features, against 3% of I-JEPA's.</p></div>
     <div class="card jepa"><h4>JEPA</h4><p>Predicts the <b>representation</b> of hidden regions from a visible context: no hand-made augmentations, no pixel detail. Proposed by LeCun as the building block of predictive world models; I-JEPA brought it to images.</p></div>
   </div>
-  <div class="callout">The catch: the target is produced by the model itself and can collapse, and published JEPAs are trained on ImageNet-1k with hundreds of GPUs. Do they pay off with little data and compute, and what makes them work?</div>
+  <div class="callout">The catch: the target is produced by the model itself and can collapse, and published JEPAs mostly use large models and large datasets such as ImageNet-1k. Do they pay off with little data and compute, and what makes them work?</div>
 </section>
 
 <section id="study">
