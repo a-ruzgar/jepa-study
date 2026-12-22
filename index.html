@@ -101,7 +101,7 @@ footer{margin-top:50px;padding:30px 0 40px;border-top:1px solid var(--line);font
   <p class="lead">Over a semester we compared I-JEPA and eight other self-supervised methods on ImageNet-100 at equal compute, with one evaluation protocol, and tried to understand what makes a JEPA work when data and compute are limited. This page collects what we found, including what did not work and what we could not explain; single-run results are marked as such.</p>
   <ul class="keys">
     <li><b>Toolbox</b>: everything runs on one codebase we built for it, with nine methods, one budget rule and one evaluation protocol; it ran unchanged on four machines (<a href="#toolbox">how it works</a>).</li>
-    <li><b>At equal compute</b> MoCo v3 leads on every probe; LeJEPA is the best JEPA. I-JEPA is third up to 2.5 GPU-hours and then stops improving.</li>
+    <li><b>At equal compute</b> MoCo v3 leads on every probe; LeJEPA is the best JEPA on the linear probe. I-JEPA is third up to 2.5 GPU-hours and then stops improving.</li>
     <li><b>Masking</b>: how much context the model sees matters more than which patches; no masking rule follows from a single dataset property.</li>
     <li><b>Targets</b>: a target that follows the encoder too closely collapses; a stable target prevents this, and its content sets the level early in training and with little data.</li>
     <li><b>Late decline</b>: I-JEPA loses accuracy late in long runs and on small data, where MoCo v3 keeps improving. The main cause is its moving target, usually accompanied by a growing train-test gap: with a frozen copy of the same target, most of the decline disappears. Schedules, collapse and repeated data do not explain it.</li>
@@ -224,7 +224,7 @@ python -m src.analysis tokenclass --runs ijepa_s0 mocov3_s0 --name main</pre>
       <tr><td>dBOT</td><td>reconstruction</td><td>68.1</td><td>41.0</td><td>39.2</td><td>58.3</td><td>78.8</td></tr>
       <tr><td>MAE</td><td>reconstruction</td><td>67.3</td><td>45.2</td><td>36.2</td><td>56.3</td><td>78.5</td></tr>
     </tbody></table></div>
-  <p class="note">Top-1 accuracy (%) on the ImageNet-100 validation set, mean of three seeds (seeds of a method within 1.0 point). Each method's own readout (CLS token where it has one, otherwise the average of the patch tokens).</p>
+  <p class="note">Top-1 accuracy (%) on the ImageNet-100 validation set, mean of three seeds (seeds of a method within 1.0 point). Each method's own readout: the CLS token for MoCo v3, DINO, LeJEPA and MAE, the average of the patch tokens for the others.</p>
   <ul>
     <li><b>The ranking depends on the budget.</b> VICReg leads after 1.25 GPU-hours, MoCo v3 from 2.5 on; I-JEPA is third up to 2.5 GPU-hours. At twice its selected learning rate I-JEPA reaches 70.5 on the machine of the main comparison and 73.0 on the other (single runs).</li>
     <li><b>The ranking depends on the probe.</b> Methods trained from pixels keep information that only an attentive probe reads out: MAE gains 11 points and is level with VICReg there.</li>
