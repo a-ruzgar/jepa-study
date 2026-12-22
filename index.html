@@ -104,7 +104,7 @@ footer{margin-top:50px;padding:30px 0 40px;border-top:1px solid var(--line);font
     <li><b>At equal compute</b> MoCo v3 leads on every probe; LeJEPA is the best JEPA. I-JEPA is third up to 2.5 GPU-hours and then stops improving.</li>
     <li><b>Masking</b>: how much context the model sees matters more than which patches; no masking rule follows from a single dataset property.</li>
     <li><b>Targets</b>: a target that follows the encoder too closely collapses; a stable target prevents this, and its content sets the level early in training and with little data.</li>
-    <li><b>Late decline</b>: I-JEPA loses accuracy late in long runs and on small data, where MoCo v3 keeps improving. The schedules, the augmentation, dimensional collapse, data repetition and memorisation are ruled out; freezing its target removes most of the decline.</li>
+    <li><b>Late decline</b>: I-JEPA loses accuracy late in long runs and on small data, where MoCo v3 keeps improving. The main cause is its moving target, usually accompanied by a growing train-test gap: with a frozen copy of the same target, most of the decline disappears. Schedules, collapse and repeated data do not explain it.</li>
     <li><b>Our reading</b>: the JEPA idea holds up, but I-JEPA's self-generated, moving target is its weak point in our setting; the JEPAs that do well here move away from it.</li>
     <li><b>Shortcuts</b>: one-hour trials do not rank methods, a quarter of a long run does; kNN can replace the linear probe for tuning, effective rank cannot.</li>
   </ul>
@@ -164,11 +164,12 @@ footer{margin-top:50px;padding:30px 0 40px;border-top:1px solid var(--line);font
     <tr><td>MAE</td><td>masked reconstruction</td><td>facebookresearch/mae</td></tr>
     <tr><td>dBOT</td><td>masked distillation</td><td>liuxingbin/dbot</td></tr>
   </table></div>
-  <p class="note">Datasets: CIFAR-10, STL-10 and ImageNet-100 (built once at low resolution from ImageNet). Any run can also pretrain on a fixed class-balanced subset while the probes keep all labels; that is how the 10% runs below were made.</p>
+  <p class="note">Datasets: CIFAR-10, STL-10 and ImageNet-100 (built once from ImageNet at the resolutions we use). Any run can also pretrain on a fixed class-balanced subset while the probes keep all labels; that is how the 10% runs below were made.</p>
 
   <h3>How to use it</h3>
   <p>Commands run from the <code>code/</code> folder; a run is named by <code>run_name</code>.</p>
-<pre><span class="c"># train; resume after an interruption = the same command without --fresh</span>
+<pre><span class="c"># train (the configs alone are short trial runs; the final runs used ViT-Small, 224 px, 10 GPU-hours)
+# resume after an interruption = the same command without --fresh</span>
 python -m src.train --config ijepa_imagenet100.yaml --override run_name=ijepa_s0 --fresh
 
 <span class="c"># the same with an epoch budget and milestones</span>
@@ -252,21 +253,21 @@ python -m src.analysis tokenclass --runs ijepa_s0 mocov3_s0 --name main</pre>
 
   <h3>Why I-JEPA stalls: a late decline</h3>
   <figure><img class="p2" src="figures/poster_gap.png" alt="Seen minus test gap for nine methods; I-JEPA seen and test accuracy over 600 epochs">
-    <figcaption>Left: linear accuracy on training images seen in pretraining minus test accuracy; only I-JEPA's gap grows. Right: I-JEPA at the official learning rate over 600 epochs, mean of two seeds.</figcaption></figure>
-  <p>In long runs larger I-JEPA models lose accuracy (ViT-Small and ViT-Base lose 1.4 to 2.6 linear points between epochs 400 and 600). We tested the obvious explanations:</p>
+    <figcaption>Left: linear accuracy on training images seen in pretraining minus test accuracy, with all the data: I-JEPA's gap grows, the other eight stay flat. Right: I-JEPA at the official learning rate over 600 epochs, mean of two seeds: accuracy on the training images holds while test accuracy falls.</figcaption></figure>
+  <p>In long runs larger I-JEPA models lose accuracy (ViT-Small and ViT-Base lose 1.4 to 2.6 linear points between epochs 400 and 600). A growing train-test gap usually comes with it. We tested the obvious explanations:</p>
   <ul>
     <li><b>Not the end of the schedules</b>: on 10% of the data the decline starts at peak learning rate, with weight decay below 0.1; a milder weight-decay ramp does not help.</li>
-    <li><b>Not the augmentation</b>: adding horizontal flips gives the same drop.</li>
+    <li><b>Not the missing flips</b>: I-JEPA trains without horizontal flips; adding them gives the same drop.</li>
     <li><b>Not dimensional collapse</b>: SIGReg, VICReg and C-JEPA terms do not prevent it.</li>
     <li><b>Not repetition of a small dataset</b>: MoCo v3 on the same 10% subset and number of steps keeps improving.</li>
-    <li><b>Not memorisation</b>: on a 10% subset, images used in pretraining and images never seen lose linear accuracy together (−13 points); only nearest neighbours see a memory of the training images (+10 points), the effect Meehan et al. (2023) call déjà vu memorisation. MoCo v3 on the same subset shows only 2 to 4 points; an I-JEPA student with a frozen target shows it too, so it belongs to I-JEPA's objective, not to its moving target.</li>
+    <li><b>Memorisation is present, but is not the whole story</b>: with all the data the gap between training and test images grows. On the 10% subset the nearest-neighbour gap grows too (from 2.5 to 10.1 points), the effect Meehan et al. (2023) call déjà vu memorisation, but linear accuracy falls by about 13 points on images used in pretraining and on images never seen, so memorising the training images cannot explain that drop. MoCo v3 on the same subset shows a nearest-neighbour gap of only 2 to 4 points. An I-JEPA student with a frozen target memorises too, so this part belongs to I-JEPA's objective, not to its moving target.</li>
   </ul>
   <p>What remains is the target. SALT's student is identical to I-JEPA except that its target comes from a frozen teacher, and its gap stays flat; Lowe et al. (2026) report the same decline when only the last layer of a moving-average teacher is predicted. We tested it directly on the 10% subset:</p>
   <figure><img class="p1 labels" src="figures/poster_d10_targets.png" alt="Linear accuracy over the run on 10% of ImageNet-100 for MoCo v3, I-JEPA and I-JEPA with two frozen targets">
     <figcaption>10% of ImageNet-100, same number of steps as with all images, one seed. Frozen targets: a frozen MAE teacher trained on the same images, or a frozen copy of I-JEPA's own target at 1/8 of the run.</figcaption></figure>
   <ul>
     <li><b>Freezing the target removes most of the decline</b>: I-JEPA loses 13.3 linear points over the run, the same student with a frozen copy of its own target 4.6, with a frozen MAE teacher 7.6. Being fixed matters, not the teacher's content.</li>
-    <li><b>The two targets fail differently.</b> With the moving target, seen and unseen images degrade alike: the representation gets worse for every image. With a fixed target, seen images hold (60.5 → 57.9) while unseen ones fall (58.8 → 51.1), so a gap opens between them.</li>
+    <li><b>The two targets fail differently.</b> On the 10% subset with the moving target, linear accuracy falls alike on seen and unseen images: the representation gets worse for every image. With a fixed target, seen images hold (60.5 → 57.9) while unseen ones fall (58.8 → 51.1), so a gap opens between them.</li>
     <li>A moving target is not a problem by itself: BYOL, DINO and MoCo v3 follow one without declining. The decline appears where a moving target meets the prediction of the model's own masked tokens.</li>
   </ul>
   <figure><img class="p3" src="figures/site_seen_unseen.png" alt="Accuracy on seen and unseen images over the run, three runs on 10% data">
@@ -343,11 +344,14 @@ python -m src.analysis tokenclass --runs ijepa_s0 mocov3_s0 --name main</pre>
   <h2>Main outcomes</h2>
   <p class="note">Our reading of the results; not all of it is conclusive.</p>
   <ul>
-    <li><b>The JEPA idea holds; I-JEPA's target is its weak point.</b> Its self-made, moving target causes the late decline; the JEPAs that do well here move away from it (LeJEPA: a regulariser and several augmented views; SALT: a frozen teacher).</li>
-    <li><b>Drift, not memorisation.</b> Once little is left to learn, encoder and target seem to drift together toward features that keep the prediction task solvable but carry less class information, for seen and unseen images alike. SALT's authors note that student and teacher co-evolve so that trivial solutions exist, and JEPAs are reported to favour easy-to-predict features (Kappiyath et al., 2026). The training loss does not track the decline, so this reading is not measured directly.</li>
-    <li><b>A stable target first.</b> A target that follows the encoder too closely collapses.</li>
-    <li><b>The probe decides who looks good.</b> Pixel methods hold class information that only an attentive probe reads; every I-JEPA token carries the whole image.</li>
-    <li><b>Small details move results.</b> The learning rate explained a regulariser's whole gain; a sampler detail cost 4 points; the same recipe gave 70.5 and 73.0 on two machines.</li>
+    <li><b>The JEPA idea works; I-JEPA's target is its weak point.</b> I-JEPA learns fast at first, but its self-made, moving target can make it stall and decline. SALT avoids this with a frozen teacher, LeJEPA with a regulariser and augmented views, and both do better.</li>
+    <li><b>I-JEPA is much weaker when data is limited.</b> On 10% of the data it peaks at about 42 linear, while MoCo v3 reaches 62.8.</li>
+    <li><b>Encoder and target likely drift together.</b> Once the learning signal gets weak, they seem to move towards features that still solve the task but lose class information. SALT's authors note that student and teacher co-evolve so that trivial solutions exist, and JEPAs are reported to favour easy-to-predict features (Kappiyath et al., 2026). The training loss does not track the decline, so this reading is not measured directly.</li>
+    <li><b>The target has to lag behind the encoder.</b> Without the lag, a constant output becomes an easy solution and the features collapse.</li>
+    <li><b>The ranking depends on how the features are read.</b> MAE is weak with kNN but strong with an attentive probe, and MoCo v3 needs its CLS token. Every I-JEPA token carries the whole image.</li>
+    <li><b>I-JEPA is sensitive to its hyperparameters and needs careful tuning.</b> The learning rate explained a regulariser's whole gain; a sampler detail cost 4 points; the same recipe gave 70.5 and 73.0 on two machines.</li>
+    <li><b>Effective rank</b> is useful for detecting collapse, not for judging feature quality.</li>
+    <li><b>Resolution needs capacity.</b> When a small encoder is close to its capacity limit, raising the resolution may hurt accuracy rather than improve it, so it may be better to widen the encoder first.</li>
   </ul>
 </section>
 
