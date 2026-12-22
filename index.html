@@ -266,7 +266,7 @@ python -m src.analysis tokenclass --runs ijepa_s0 mocov3_s0 --name main</pre>
   <figure><img class="p1 labels" src="figures/poster_d10_targets.png" alt="Linear accuracy over the run on 10% of ImageNet-100 for MoCo v3, I-JEPA and I-JEPA with two frozen targets">
     <figcaption>10% of ImageNet-100, same number of steps as with all images, one seed. Frozen targets: a frozen MAE teacher trained on the same images, or a frozen copy of I-JEPA's own target at 1/8 of the run.</figcaption></figure>
   <ul>
-    <li><b>Freezing the target removes most of the decline</b>: I-JEPA loses 13.3 linear points over the run, the same student with a frozen copy of its own target 4.6, with a frozen MAE teacher 7.6. Being fixed matters, not the teacher's content.</li>
+    <li><b>Freezing the target reduces the decline a lot</b>: I-JEPA loses 13.3 linear points over the run, the same student with a frozen copy of its own target 4.6, with a frozen MAE teacher 7.5. Fixing the target helps with both teachers.</li>
     <li><b>The two targets fail differently.</b> On the 10% subset with the moving target, linear accuracy falls alike on seen and unseen images: the representation gets worse for every image. With a fixed target, seen images hold (60.5 → 57.9) while unseen ones fall (58.8 → 51.1), so a gap opens between them.</li>
     <li>A moving target is not a problem by itself: BYOL, DINO and MoCo v3 follow one without declining. The decline appears where a moving target meets the prediction of the model's own masked tokens.</li>
   </ul>
